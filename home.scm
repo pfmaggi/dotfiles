@@ -57,7 +57,8 @@
                         ("kanshi/config" ,(local-file "dotfiles/kanshi/config"))))
       (simple-service 'local-scripts
                       home-files-service-type
-                      `((".local/bin/clamshell-handler" ,(local-file "dotfiles/sway/clamshell-handler" #:recursive? #t))))
+                      `((".local/bin/clamshell-handler" ,(local-file "dotfiles/sway/clamshell-handler" #:recursive? #t))
+                        (".local/bin/random-wallpaper"  ,(local-file "dotfiles/sway/random-wallpaper"  #:recursive? #t))))
       (simple-service 'nvim-config
                       home-xdg-configuration-files-service-type
                       `(("nvim/init.lua" ,(local-file "dotfiles/nvim/init.lua"))))

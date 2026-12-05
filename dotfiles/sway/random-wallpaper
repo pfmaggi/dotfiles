@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Pick a random wallpaper from ~/Pictures/wallpapers (or optional subfolder arg)
+# and apply it across all Sway outputs cleanly.
+set -euo pipefail
+
+BASE_DIR="${WALLPAPER_DIR:-$HOME/Pictures/wallpapers}"
+SEARCH_DIR="${1:+${BASE_DIR}/${1}}"
+SEARCH_DIR="${SEARCH_DIR:-$BASE_DIR}"
+
+if [[ ! -d "$SEARCH_DIR" ]]; then
+    echo "Wallpaper directory not found: $SEARCH_DIR" >&2
+    exit 1
+fi
+
+IMG="$(find "$SEARCH_DIR" -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) -print0 | shuf -z -n 1 | tr -d '\0')"
+if [[ -z "$IMG" ]]; then
+    echo "No wallpaper images found in: $SEARCH_DIR" >&2
+    exit 1
+fi
+
+# Stop Ubuntu Sway's default Azote swaybg if still running
+pkill -f 'swaybg -o \* -i /usr/share/wallpapers/' 2>/dev/null || true
+
+# Apply via Sway's native output background (persists across monitor hotplugs/kanshi)
+swaymsg -- "output '*' bg \"$IMG\" fill"
