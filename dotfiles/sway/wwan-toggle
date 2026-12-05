@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Toggle the WWAN (cellular modem) radio via NetworkManager
+# and display the new status using SwayOSD.
+set -euo pipefail
+
+show_osd() {
+    local icon="$1"
+    local msg="$2"
+    if command -v swayosd-client >/dev/null 2>&1; then
+        swayosd-client --custom-icon "$icon" --custom-message "$msg"
+    elif command -v notify-send >/dev/null 2>&1; then
+        notify-send -i "$icon" "WWAN" "$msg"
+    fi
+}
+
+# Check ThinkPad physical radio killswitch first
+if [[ "$(nmcli -t -f WWAN-HW radio)" == "disabled" ]]; then
+    show_osd "network-cellular-hardware-disabled-symbolic" "WWAN Hardware Disabled"
+    exit 0
+fi
+
+current="$(nmcli radio wwan)"
+if [[ "$current" == "enabled" ]]; then
+    nmcli radio wwan off
+    show_osd "network-cellular-disabled-symbolic" "WWAN Off"
+else
+    nmcli radio wwan on
+    show_osd "network-cellular-connected-symbolic" "WWAN On"
+fi
