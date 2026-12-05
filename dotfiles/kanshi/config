@@ -1,0 +1,18 @@
+# Kanshi multi-monitor profiles for ThinkPad X230 (managed by Guix Home)
+
+profile undocked {
+    output LVDS-1 enable mode 1366x768 position 0,0 scale 1
+    exec ~/.local/bin/clamshell-handler sync
+}
+
+profile docked-vga {
+    output VGA-1 enable position 0,0 scale 1
+    output LVDS-1 enable mode 1366x768 position 1920,0 scale 1
+    exec ~/.local/bin/clamshell-handler sync
+}
+
+profile docked-generic {
+    output * enable position 0,0
+    output LVDS-1 enable mode 1366x768
+    exec ~/.local/bin/clamshell-handler sync
+}

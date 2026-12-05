@@ -1,0 +1,9 @@
+# Guix pull profile symlinks
+current
+current-*-link
+
+# Editor temporary / backup files
+*~
+*.bak
+.#*
+\#*#

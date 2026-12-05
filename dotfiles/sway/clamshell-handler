@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Smart clamshell & lid-switch handler for ThinkPad X230 + Sway
+set -euo pipefail
+
+INTERNAL_OUTPUT="LVDS-1"
+SWAYMSG="${SWAYMSG:-$(command -v swaymsg || echo /usr/bin/swaymsg)}"
+JQ="${JQ:-$(command -v jq || echo /usr/bin/jq)}"
+KANSHICTL="${KANSHICTL:-$HOME/.guix-home/profile/bin/kanshictl}"
+
+get_lid_state() {
+    local state_file
+    for state_file in /proc/acpi/button/lid/*/state; do
+        if [[ -r "$state_file" ]]; then
+            awk '{print $2}' "$state_file"
+            return 0
+        fi
+    done
+    echo "open"
+}
+
+external_monitor_count() {
+    local out
+    if out="$("$SWAYMSG" -t get_outputs 2>/dev/null)"; then
+        printf '%s' "$out" | "$JQ" --arg internal "$INTERNAL_OUTPUT" \
+            '[.[] | select(.name != $internal)] | length' 2>/dev/null || echo 0
+    else
+        # Fallback via DRM sysfs if swaymsg isn't reachable
+        local count=0 f name
+        for f in /sys/class/drm/card*-*/status; do
+            [[ -r "$f" ]] || continue
+            name="${f#/sys/class/drm/card*-}"
+            name="${name%/status}"
+            [[ "$name" == "$INTERNAL_OUTPUT" ]] && continue
+            if [[ "$(cat "$f")" == "connected" ]]; then
+                count=$((count + 1))
+            fi
+        done
+        echo "$count"
+    fi
+}
+
+sleep_system() {
+    # Use suspend-then-hibernate once kernel resume= is active; fallback to suspend before reboot
+    if grep -qE '(^| )resume=' /proc/cmdline 2>/dev/null; then
+        systemctl suspend-then-hibernate
+    else
+        systemctl suspend
+    fi
+}
+
+action="${1:-sync}"
+ext_count="$(external_monitor_count)"
+lid_state="$(get_lid_state)"
+
+case "$action" in
+    close)
+        if [[ "$ext_count" -gt 0 ]]; then
+            "$SWAYMSG" output "$INTERNAL_OUTPUT" disable
+        else
+            sleep_system
+        fi
+        ;;
+    open)
+        "$SWAYMSG" output "$INTERNAL_OUTPUT" enable
+        if [[ -x "$KANSHICTL" ]] && pgrep -x kanshi >/dev/null 2>&1; then
+            "$KANSHICTL" reload || true
+        fi
+        ;;
+    sync)
+        if [[ "$lid_state" == "closed" ]]; then
+            if [[ "$ext_count" -gt 0 ]]; then
+                "$SWAYMSG" output "$INTERNAL_OUTPUT" disable
+            else
+                sleep_system
+            fi
+        else
+            "$SWAYMSG" output "$INTERNAL_OUTPUT" enable
+        fi
+        ;;
+    status)
+        echo "Lid state:         $lid_state"
+        echo "External monitors: $ext_count"
+        if grep -qE '(^| )resume=' /proc/cmdline 2>/dev/null; then
+            echo "Sleep mode:        suspend-then-hibernate (hibernate enabled)"
+        else
+            echo "Sleep mode:        suspend (hibernation pending kernel resume= reboot)"
+        fi
+        ;;
+    *)
+        echo "Usage: $0 {close|open|sync|status}" >&2
+        exit 2
+        ;;
+esac

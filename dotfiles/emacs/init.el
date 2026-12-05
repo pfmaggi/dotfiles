@@ -1,0 +1,259 @@
+;;; init.el --- Main Emacs configuration -*- lexical-binding: t; -*-
+
+;; Keep custom-set-variables out of declarative init.el
+(setq custom-file (locate-user-emacs-file "custom.el"))
+(when (file-exists-p custom-file)
+  (load custom-file 'noerror 'nomessage))
+
+;; UTF-8 everywhere
+(set-language-environment "UTF-8")
+(prefer-coding-system 'utf-8)
+
+;; Clean editing defaults
+(setq-default indent-tabs-mode nil
+              tab-width 4)
+(setq make-backup-files nil
+      auto-save-default nil
+      ring-bell-function 'ignore
+      use-short-answers t)
+
+;; Built-in UI helpers
+(load-theme 'modus-vivendi t)
+(column-number-mode 1)
+(global-display-line-numbers-mode 1)
+(electric-pair-mode 1)
+(show-paren-mode 1)
+(recentf-mode 1)
+(savehist-mode 1)
+(setq which-key-idle-delay 0.5)
+(which-key-mode 1)
+
+;; Package archives
+(require 'package)
+(setq package-archives
+      '(("melpa"  . "https://melpa.org/packages/")
+        ("gnu"    . "https://elpa.gnu.org/packages/")
+        ("nongnu" . "https://elpa.nongnu.org/nongnu/")))
+(unless package--initialized
+  (package-initialize))
+(unless package-archive-contents
+  (package-refresh-contents))
+
+;; Built-in project management (default C-x p bindings)
+(use-package project
+  :ensure nil
+  :custom
+  (project-vc-extra-root-markers
+   '("build.zig" "Cargo.toml" "pyproject.toml" "mise.toml" "package.json")))
+
+;; Minibuffer completion & search (Vertico + Marginalia + Orderless + Consult)
+(use-package vertico
+  :ensure t
+  :init
+  (vertico-mode 1))
+
+(use-package marginalia
+  :ensure t
+  :init
+  (marginalia-mode 1))
+
+(use-package orderless
+  :ensure t
+  :custom
+  (completion-styles '(orderless basic))
+  (completion-category-defaults nil)
+  (completion-category-overrides
+   '((file (styles partial-completion))
+     (eglot (styles orderless))
+     (eglot-capf (styles orderless)))))
+
+(use-package consult
+  :ensure t
+  :bind (("C-x b"   . consult-buffer)
+         ("C-x p b" . consult-project-buffer)
+         ("M-y"     . consult-yank-pop)
+         ("M-g g"   . consult-goto-line)
+         ("M-g M-g" . consult-goto-line)
+         ("M-g i"   . consult-imenu)
+         ("M-s l"   . consult-line)
+         ("M-s r"   . consult-ripgrep)
+         ("M-s f"   . consult-fd))
+  :custom
+  (xref-show-xrefs-function #'consult-xref)
+  (xref-show-definitions-function #'consult-xref))
+
+;; In-buffer completion popup (Corfu + Cape)
+(use-package corfu
+  :ensure t
+  :custom
+  (corfu-auto t)
+  (corfu-auto-delay 0.2)
+  (corfu-auto-prefix 2)
+  (corfu-cycle t)
+  (corfu-preselect 'prompt)
+  (tab-always-indent 'complete)
+  :init
+  (global-corfu-mode 1)
+  (corfu-popupinfo-mode 1))
+
+(use-package cape
+  :ensure t
+  :init
+  (add-hook 'completion-at-point-functions #'cape-dabbrev)
+  (add-hook 'completion-at-point-functions #'cape-file))
+
+;; Git interface (Magit)
+(use-package magit
+  :ensure t
+  :bind ("C-x g" . magit-status))
+
+;; Ensure mise shims are visible to LSP subprocesses (without duplicating PATH)
+(let ((mise-shims (expand-file-name "~/.local/share/mise/shims")))
+  (when (file-directory-p mise-shims)
+    (add-to-list 'exec-path mise-shims)
+    (unless (member mise-shims (parse-colon-path (or (getenv "PATH") "")))
+      (setenv "PATH" (concat mise-shims path-separator (getenv "PATH"))))))
+
+;; Buffer-local mise tool versions & env vars (safe for a shared Emacs daemon)
+(use-package mise
+  :ensure t
+  :config
+  (global-mise-mode 1))
+
+;; Buffer-local Python virtualenv detection for uv (.venv) before Eglot starts
+(use-package pet
+  :ensure t
+  :init
+  (add-hook 'python-base-mode-hook #'pet-mode -10))
+
+;; Major modes not built into Emacs 32
+(use-package zig-mode
+  :ensure t)
+
+;; Eglot global settings
+(setq eglot-autoshutdown t
+      eglot-confirm-server-initiated-hud nil)
+
+;; Auto-attach Eglot to supported programming and text modes
+(dolist (hook '(zig-mode-hook
+                rust-mode-hook rust-ts-mode-hook
+                python-mode-hook python-ts-mode-hook
+                js-ts-mode-hook typescript-ts-mode-hook
+                markdown-mode-hook))
+  (add-hook hook #'eglot-ensure))
+
+;; Install and configure SLY for Common Lisp / SBCL
+(use-package sly
+  :ensure t
+  :config
+  (setq inferior-lisp-program "sbcl"))
+
+;; Bind SLY mode to lisp files
+(add-hook 'lisp-mode-hook #'sly-mode)
+
+;; Scheme (Guile & Chicken) via Geiser
+(use-package geiser
+  :ensure t)
+
+(use-package geiser-guile
+  :ensure t
+  :after geiser
+  :custom
+  (geiser-guile-binary "guile"))
+
+(use-package geiser-chicken
+  :ensure t
+  :after geiser
+  :custom
+  (geiser-chicken-binary "csi"))
+
+;; Flymake and Eglot diagnostics tuning
+(with-eval-after-load 'flymake
+  ;; Convenient keybindings under C-c ! prefix
+  (define-key flymake-mode-map (kbd "C-c ! n") #'flymake-goto-next-error)
+  (define-key flymake-mode-map (kbd "C-c ! p") #'flymake-goto-prev-error)
+  (define-key flymake-mode-map (kbd "C-c ! l") #'flymake-show-buffer-diagnostics)
+  (define-key flymake-mode-map (kbd "C-c ! s") #'flymake-show-project-diagnostics))
+
+;; Ensure Eglot automatically activates Flymake in managed buffers
+(add-hook 'eglot-managed-mode-hook
+          (lambda ()
+            (setq eldoc-documentation-strategy #'eldoc-documentation-compose-eagerly)))
+
+;; German postfix input method (toggle anytime with C-\ : ae->ä, oe->ö, ue->ü, sz->ß)
+(setq default-input-method "german-postfix")
+
+;; Distraction-free 80-column soft-wrapped prose (Olivetti)
+(use-package olivetti
+  :ensure t
+  :bind ("C-c o" . olivetti-mode)
+  :custom
+  (olivetti-body-width 80))
+
+;; Markdown writing polish (soft-wrap at 80 cols via Olivetti, native code highlighting)
+(defun my/markdown-mode-setup ()
+  "Configure soft-wrapped 80-column distraction-free Markdown editing."
+  (visual-line-mode 1)
+  (olivetti-mode 1)
+  (display-line-numbers-mode -1))
+
+(use-package markdown-mode
+  :ensure t
+  :custom
+  (markdown-command "pandoc --from=gfm --to=html5")
+  (markdown-split-window-direction 'right)
+  (markdown-xhtml-header-content
+   "<style>body{max-width:46rem;margin:2rem auto;padding:0 1.25rem;font:16px/1.6 system-ui,sans-serif;color:#1f2328}pre,code{font-family:monospace;background:#f6f8fa;border-radius:4px}code{padding:0.15em 0.35em}pre{padding:0.9rem;overflow-x:auto}pre code{padding:0}table{border-collapse:collapse;width:100%}th,td{border:1px solid #d0d7de;padding:0.4rem 0.65rem;text-align:left}th{background:#f6f8fa}blockquote{border-left:3px solid #d0d7de;margin-left:0;padding-left:1rem;color:#57606a}</style>")
+  (markdown-fontify-code-blocks-natively t)
+  (markdown-header-scaling t)
+  :hook
+  (markdown-mode . my/markdown-mode-setup)
+  :config
+  ;; Keep live-preview HTML files in /tmp so they never pollute Git/Hugo repos
+  (advice-add 'markdown-live-preview-get-filename :override
+              (lambda ()
+                (let ((dir (expand-file-name "emacs-markdown-preview" temporary-file-directory)))
+                  (make-directory dir t)
+                  (expand-file-name
+                   (concat (file-name-base (or (buffer-file-name) (buffer-name))) ".html")
+                   dir)))))
+
+;; Modern asynchronous multi-language spell checking via enchant-2 / Hunspell (Jinx)
+(use-package jinx
+  :ensure t
+  :hook ((text-mode . jinx-mode)
+         (prog-mode . jinx-mode))
+  :bind (("M-$"   . jinx-correct)
+         ("C-M-$" . jinx-languages))
+  :custom
+  (jinx-languages "en_US")
+  :config
+  ;; Compile jinx-mod.so with system /usr/bin/gcc (Guix's gcc doesn't search /usr/lib)
+  (advice-add 'jinx--load-module :around
+              (lambda (fn &rest args)
+                (let ((process-environment
+                       (cons "CC=/usr/bin/gcc"
+                             (seq-remove (lambda (e)
+                                           (string-match-p
+                                            "\\`\\(CC\\|LIBRARY_PATH\\|C_INCLUDE_PATH\\|CPLUS_INCLUDE_PATH\\)="
+                                            e))
+                                         process-environment))))
+                  (apply fn args)))))
+
+;; Quick language preset switcher for Jinx under C-c S (single or simultaneous multi-lang)
+(defun my/switch-dictionary ()
+  "Switch Jinx spell-check language(s) in the current buffer."
+  (interactive)
+  (let ((langs (completing-read
+                "Jinx language(s): "
+                '("en_US" "it_IT" "de_DE" "en_US de_DE" "en_US it_IT" "en_US it_IT de_DE")
+                nil nil)))
+    (jinx-languages langs)
+    (message "Jinx languages set to: %s" langs)))
+
+(global-set-key (kbd "C-c S") #'my/switch-dictionary)
+
+;; Quick reload init file shortcut using explicit XDG path
+(global-set-key (kbd "C-c r") (lambda () (interactive) (load (expand-file-name "~/.config/emacs/init.el"))))
+
+;;; init.el ends here
