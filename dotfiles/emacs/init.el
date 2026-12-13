@@ -174,6 +174,7 @@
 (use-package org
   :ensure nil
   :custom
+  (org-directory (expand-file-name "~/Sources/writings/journal"))
   (org-src-fontify-natively t)
   (org-src-tab-acts-natively t)
   (org-edit-src-content-indentation 0)
@@ -200,6 +201,38 @@
                 (unless (sly-connected-p)
                   (save-window-excursion (sly))
                   (user-error "Starting SLY (SBCL)... re-run C-c C-c once connected")))))
+
+;; Transparent GPG encryption (.org.gpg) via EasyPG with minibuffer passphrase prompt
+(use-package epg
+  :ensure nil
+  :custom
+  (epg-pinentry-mode 'loopback))
+
+(use-package epa-file
+  :ensure nil
+  :custom
+  (epa-file-cache-passphrase-for-symmetric-encryption t)
+  :config
+  (epa-file-enable))
+
+;; Plain-text Zettelkasten / notes with Denote (installed from GNU ELPA)
+(use-package denote
+  :ensure t
+  :hook (dired-mode . denote-dired-mode)
+  :bind (("C-c n n" . denote)
+         ("C-c n o" . denote-open-or-create)
+         ("C-c n r" . denote-rename-file)
+         ("C-c n l" . denote-link)
+         ("C-c n b" . denote-backlinks)
+         ("C-c n d" . denote-dired))
+  :custom
+  (denote-directory (expand-file-name "~/Sources/writings/journal/notes"))
+  (denote-file-type 'org)
+  (denote-known-keywords '("books" "c" "electronics" "embedded" "fp" "golang"
+                           "hardware" "homelab" "learning" "lisp" "programming"
+                           "projects" "quotes" "retrocomputing" "rust" "writing" "zig"))
+  :config
+  (denote-rename-buffer-mode 1))
 
 ;; Flymake and Eglot diagnostics tuning
 (with-eval-after-load 'flymake

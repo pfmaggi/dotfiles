@@ -71,4 +71,7 @@
                       `(("tmux/tmux.conf" ,(local-file "dotfiles/tmux/tmux.conf"))))
       (simple-service 'git-config
                       home-files-service-type
-                      `((".gitconfig"     ,(local-file "dotfiles/git/gitconfig")))))))
+                      `((".gitconfig"     ,(local-file "dotfiles/git/gitconfig"))))
+      (simple-service 'gnupg-config
+                      home-files-service-type
+                      `((".gnupg/gpg-agent.conf" ,(local-file "dotfiles/gnupg/gpg-agent.conf")))))))
