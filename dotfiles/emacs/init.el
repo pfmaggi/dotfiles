@@ -151,9 +151,12 @@
 ;; Bind SLY mode to lisp files
 (add-hook 'lisp-mode-hook #'sly-mode)
 
-;; Scheme (Guile & Chicken) via Geiser
+;; Scheme (Guile default, Chicken also available) via Geiser
 (use-package geiser
-  :ensure t)
+  :ensure t
+  :custom
+  (geiser-default-implementation 'guile)
+  (geiser-active-implementations '(guile chicken)))
 
 (use-package geiser-guile
   :ensure t
@@ -166,6 +169,37 @@
   :after geiser
   :custom
   (geiser-chicken-binary "csi"))
+
+;; Org-mode & Org Babel (literate programming / SICP notebooks)
+(use-package org
+  :ensure nil
+  :custom
+  (org-src-fontify-natively t)
+  (org-src-tab-acts-natively t)
+  (org-edit-src-content-indentation 0)
+  (org-babel-lisp-eval-fn #'sly-eval)
+  (org-babel-python-command "python3")
+  ;; Use system gcc/g++ without Guix include/lib vars so C/C++ blocks link cleanly
+  (org-babel-C-compiler
+   "env -u LIBRARY_PATH -u C_INCLUDE_PATH -u CPLUS_INCLUDE_PATH /usr/bin/gcc")
+  (org-babel-C++-compiler
+   "env -u LIBRARY_PATH -u C_INCLUDE_PATH -u CPLUS_INCLUDE_PATH /usr/bin/g++")
+  :config
+  (org-babel-do-load-languages
+   'org-babel-load-languages
+   '((emacs-lisp . t)
+     (scheme     . t)
+     (lisp       . t)
+     (C          . t)
+     (python     . t)
+     (shell      . t)))
+  ;; Launch SLY non-blockingly if a Common Lisp block runs before SLY is connected
+  (advice-add 'org-babel-execute:lisp :before
+              (lambda (&rest _)
+                (require 'sly)
+                (unless (sly-connected-p)
+                  (save-window-excursion (sly))
+                  (user-error "Starting SLY (SBCL)... re-run C-c C-c once connected")))))
 
 ;; Flymake and Eglot diagnostics tuning
 (with-eval-after-load 'flymake
