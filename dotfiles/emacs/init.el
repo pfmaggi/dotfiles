@@ -168,6 +168,64 @@
                              (expand-file-name "~/.platformio/packages/toolchain-*/bin/*")
                              ",/usr/bin/gcc*,/usr/bin/g++*")))))
 
+;; PlatformIO helpers: pre-fill C-x p c and run upload + live serial monitor in a split term
+(defconst my/pio-clean-env-prefix
+  "env -u C_INCLUDE_PATH -u CPLUS_INCLUDE_PATH -u OBJC_INCLUDE_PATH -u OBJCPLUS_INCLUDE_PATH -u LIBRARY_PATH"
+  "Clear Guix Home include/lib env vars so PlatformIO cross-compilers use their own sysroot.")
+
+(defun my/pio-build-cmd (targets &optional port)
+  "Build a shell command running PlatformIO TARGETS on PORT (or auto-detected Espressif USB-CDC)."
+  (let ((port-setup
+         (if (and port (not (string-empty-p port)))
+             (format "PORT=%s" (shell-quote-argument port))
+           (concat "PORT=$(ls /dev/serial/by-id/*Espressif* 2>/dev/null | head -n1)"
+                   " && [ -n \"$PORT\" ] && PORT=$(readlink -f \"$PORT\")"))))
+    (format "%s && %s pio run %s" port-setup my/pio-clean-env-prefix targets)))
+
+(defun my/pio-setup-compile-command ()
+  "Pre-fill buffer-local `compile-command' inside PlatformIO projects."
+  (when (and default-directory
+             (locate-dominating-file default-directory "platformio.ini"))
+    (setq-local compile-command
+                (my/pio-build-cmd "-t upload --upload-port \"$PORT\""))))
+
+(dolist (hook '(c-mode-hook c++-mode-hook c-ts-mode-hook c++-ts-mode-hook conf-mode-hook))
+  (add-hook hook #'my/pio-setup-compile-command))
+
+(defun my/pio-upload-monitor (&optional port)
+  "Save project files, then compile, flash, and monitor a PlatformIO project in a split term buffer.
+With prefix argument, prompt for the serial PORT instead of auto-detecting Espressif USB-CDC."
+  (interactive
+   (list (when current-prefix-arg
+           (read-string "Serial port (e.g. /dev/ttyACM3): "))))
+  (require 'term)
+  (let ((root (and default-directory
+                   (locate-dominating-file default-directory "platformio.ini"))))
+    (unless root
+      (user-error "Not inside a PlatformIO project (no platformio.ini found)"))
+    ;; Save modified buffers in this PlatformIO project before building
+    (save-some-buffers nil (lambda ()
+                             (and buffer-file-name
+                                  (file-in-directory-p buffer-file-name root))))
+    ;; Stop any existing *pio-monitor* process cleanly so the serial port is not busy
+    (when-let* ((old (get-buffer "*pio-monitor*")))
+      (when-let* ((proc (get-buffer-process old)))
+        (set-process-query-on-exit-flag proc nil)
+        (interrupt-process proc)
+        (sit-for 0.3)
+        (when (process-live-p proc)
+          (delete-process proc)))
+      (kill-buffer old))
+    (let* ((default-directory root)
+           (cmd (concat (my/pio-build-cmd
+                         "-t upload -t monitor --upload-port \"$PORT\" --monitor-port \"$PORT\""
+                         port)
+                        "; status=$?; if [ $status -ne 0 ]; then echo \"[pio exited with status $status]\"; fi"))
+           (buf (make-term "pio-monitor" "/bin/bash" nil "-c" cmd)))
+      (with-current-buffer buf
+        (term-char-mode))
+      (pop-to-buffer buf))))
+
 ;; Install and configure SLY for Common Lisp / SBCL
 (use-package sly
   :ensure t
