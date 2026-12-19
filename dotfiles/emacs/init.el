@@ -44,7 +44,7 @@
   :ensure nil
   :custom
   (project-vc-extra-root-markers
-   '("build.zig" "Cargo.toml" "pyproject.toml" "mise.toml" "package.json")))
+   '("build.zig" "Cargo.toml" "pyproject.toml" "mise.toml" "package.json" "platformio.ini")))
 
 ;; Minibuffer completion & search (Vertico + Marginalia + Orderless + Consult)
 (use-package vertico
@@ -141,6 +141,32 @@
                 js-ts-mode-hook typescript-ts-mode-hook
                 markdown-mode-hook))
   (add-hook hook #'eglot-ensure))
+
+;; C/C++ LSP via clangd (only attach when clangd is installed on the host)
+(defun my/eglot-ensure-clangd ()
+  "Start Eglot in C/C++ buffers when clangd is available."
+  (when (executable-find "clangd")
+    (eglot-ensure)))
+
+(dolist (hook '(c-mode-hook c++-mode-hook c-ts-mode-hook c++-ts-mode-hook))
+  (add-hook hook #'my/eglot-ensure-clangd))
+
+(with-eval-after-load 'eglot
+  (add-to-list 'eglot-server-programs
+               `((c-mode c++-mode c-ts-mode c++-ts-mode)
+                 . ("env"
+                    "-u" "C_INCLUDE_PATH"
+                    "-u" "CPLUS_INCLUDE_PATH"
+                    "-u" "OBJC_INCLUDE_PATH"
+                    "-u" "OBJCPLUS_INCLUDE_PATH"
+                    "-u" "LIBRARY_PATH"
+                    "clangd"
+                    "--background-index"
+                    "--header-insertion=never"
+                    "--clang-tidy=false"
+                    ,(concat "--query-driver="
+                             (expand-file-name "~/.platformio/packages/toolchain-*/bin/*")
+                             ",/usr/bin/gcc*,/usr/bin/g++*")))))
 
 ;; Install and configure SLY for Common Lisp / SBCL
 (use-package sly

@@ -18,8 +18,6 @@
 	"nss-certs"
 	"neovim"
 	"vim"
-	"emacs-zig-mode"
-	"emacs-markdown-mode"
 	"kanshi")))
   (services
     (list
