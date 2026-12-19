@@ -9,6 +9,9 @@
 (set-language-environment "UTF-8")
 (prefer-coding-system 'utf-8)
 
+;; Use English day/month names in Org/Denote timestamps regardless of OS LC_TIME
+(setq system-time-locale "C")
+
 ;; Clean editing defaults
 (setq-default indent-tabs-mode nil
               tab-width 4)
@@ -329,6 +332,20 @@ With prefix argument, prompt for the serial PORT instead of auto-detecting Espre
   (consult-denote-grep-command #'consult-ripgrep)
   :config
   (consult-denote-mode 1))
+
+;; Daily journaling with Denote + M-x calendar integration
+(use-package denote-journal
+  :ensure t
+  :commands (denote-journal-new-entry
+             denote-journal-new-or-existing-entry
+             denote-journal-link-or-create-entry)
+  :hook (calendar-mode . denote-journal-calendar-mode)
+  :bind (("C-c n j" . denote-journal-new-or-existing-entry)
+         ("C-c n J" . denote-journal-link-or-create-entry))
+  :config
+  (setq denote-journal-directory (expand-file-name "journal" denote-directory)
+        denote-journal-keyword "journal"
+        denote-journal-title-format 'day-date-month-year))
 
 ;; Flymake and Eglot diagnostics tuning
 (with-eval-after-load 'flymake
