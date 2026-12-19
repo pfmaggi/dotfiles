@@ -11,9 +11,9 @@ Declarative user environment managed with GNU Guix Home (`~/.config/guix`).
 - **System Setup Helper:** `scripts/setup-hibernate-and-lid.sh` (20 GiB Btrfs swapfile, GRUB/initramfs `resume=`, `systemd-logind` lid delegation)
 
 ## Bootstrap on a New Machine
-1. Clone this branch directly into `~/.config/guix`:
+1. Clone this repository directly into `~/.config/guix`:
    ```bash
-   git clone -b guix-home git@github.com:pfmaggi/dotfiles.git ~/.config/guix
+   git clone git@github.com:pfmaggi/dotfiles.git ~/.config/guix
    ```
 2. Create `~/.gitconfig.local` with your Git identity:
    ```ini
