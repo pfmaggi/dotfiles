@@ -234,6 +234,18 @@
   :config
   (denote-rename-buffer-mode 1))
 
+;; Consult integration for Denote (live previews, ripgrep/fd search, consult-buffer sources)
+(use-package consult-denote
+  :ensure t
+  :demand t
+  :bind (("C-c n f" . consult-denote-find)
+         ("C-c n g" . consult-denote-grep))
+  :custom
+  (consult-denote-find-command #'consult-fd)
+  (consult-denote-grep-command #'consult-ripgrep)
+  :config
+  (consult-denote-mode 1))
+
 ;; Flymake and Eglot diagnostics tuning
 (with-eval-after-load 'flymake
   ;; Convenient keybindings under C-c ! prefix
